@@ -2,8 +2,8 @@ window.SamuraDB = (() => {
   // Opcional: preencha com a URL e a chave anon/publishable do seu projeto Supabase quando quiser nuvem ativa.
   // Se ficar vazio, opera 100% no cofre local seguro sem erros de rede.
   const CONFIG = {
-    url: "",
-    anonKey: "",
+    url: "https://zblgseudwaqymqcgzhiv.supabase.co",
+    anonKey: "sb_publishable_jlMavnUmq-aW0s01_c1FJA_Exq34fP5",
     table: "atendfluxo_cofres"
   };
 
