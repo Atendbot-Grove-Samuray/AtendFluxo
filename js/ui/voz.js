@@ -1,10 +1,14 @@
 window.SamuraVoz = (() => {
   const KEY = "af_voz_ativa_v1";
   let vozEscolhida = null;
+  let vozEhMasculinaNativa = false;
   let timerFim = null;
   let timerStart = null;
   let timerSpeak = null;
   let audioCtx = null;
+
+  const RE_MASC = /antonio|daniel|fabio|humberto|julio|nicolau|valerio|donato|felipe|ricardo|thiago|tiago|rafael|bruno|carlos|male|masculin/i;
+  const RE_FEM = /francisca|luciana|maria|helena|vitoria|camila|fernanda|thalita|brenda|elza|giovanna|leila|leticia|manuela|yara|female|feminin/i;
 
   function estaAtiva() {
     const salvo = localStorage.getItem(KEY);
@@ -36,11 +40,20 @@ window.SamuraVoz = (() => {
   function carregarVoz() {
     if (!("speechSynthesis" in window)) return null;
     const vozes = window.speechSynthesis.getVoices() || [];
-    vozEscolhida =
-      vozes.find(v => /pt[-_]BR/i.test(v.lang) && /natural|neural|google|francisca|antonio|luciana|felipe/i.test(v.name)) ||
-      vozes.find(v => /pt[-_]BR/i.test(v.lang)) ||
-      vozes.find(v => /^pt/i.test(v.lang)) ||
-      null;
+    const ptBR = vozes.filter(v => /pt[-_]BR/i.test(v.lang));
+    const ptQualquer = vozes.filter(v => /^pt/i.test(v.lang));
+
+    // 1. Prioridade máxima: voz masculina neural/natural em pt-BR
+    const mascNeural = ptBR.find(v => RE_MASC.test(v.name) && /natural|neural|online/i.test(v.name));
+    // 2. Voz masculina padrão em pt-BR ou pt
+    const mascPadrao = ptBR.find(v => RE_MASC.test(v.name)) || ptQualquer.find(v => RE_MASC.test(v.name));
+    // 3. Qualquer pt-BR que NÃO seja explicitamente feminina
+    const neutra = ptBR.find(v => !RE_FEM.test(v.name)) || ptQualquer.find(v => !RE_FEM.test(v.name));
+    // 4. Último recurso do sistema
+    const fallback = ptBR[0] || ptQualquer[0] || null;
+
+    vozEscolhida = mascNeural || mascPadrao || neutra || fallback;
+    vozEhMasculinaNativa = Boolean(mascNeural || mascPadrao);
     return vozEscolhida;
   }
 
@@ -65,7 +78,7 @@ window.SamuraVoz = (() => {
       if (!audioCtx) audioCtx = new Ctx();
       if (audioCtx.state === "suspended") audioCtx.resume();
       const agora = audioCtx.currentTime;
-      [440, 554.37, 659.25].forEach((freq, i) => {
+      [220, 277.18, 329.63].forEach((freq, i) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = "sine";
@@ -91,7 +104,7 @@ window.SamuraVoz = (() => {
     }
   }
 
-  // Suporte pronto para áudio gravado com análise espectral real da boca
+  // Suporte pronto para áudio gravado (MP3/WAV real) com análise espectral da boca
   function tentarAudioGravado(caminho, textoFallback) {
     if (!estaAtiva()) return;
     const audio = new Audio(caminho);
@@ -123,10 +136,9 @@ window.SamuraVoz = (() => {
     if (!limpo) return;
     parar();
 
-    const rate = opts.rate || 1.02;
+    const rate = opts.rate || 0.96;
     const durEstimada = Math.min(11000, Math.max(1500, limpo.length * 72));
 
-    // Mesmo no silencioso ou sem TTS, a boca articula as sílabas suavemente na recepção
     if (!estaAtiva()) return;
 
     const temTTS = ("speechSynthesis" in window) && (typeof SpeechSynthesisUtterance !== "undefined");
@@ -141,11 +153,12 @@ window.SamuraVoz = (() => {
     const utter = new SpeechSynthesisUtterance(limpo);
     utter.lang = "pt-BR";
     utter.rate = rate;
-    utter.pitch = opts.pitch || 1.02;
     utter.volume = 1;
 
     const v = vozEscolhida || carregarVoz();
     if (v) utter.voice = v;
+    // Se achou voz masculina nativa, mantém timbre natural (0.94); se caiu em voz genérica, aprofunda o tom (0.78)
+    utter.pitch = opts.pitch || (vozEhMasculinaNativa ? 0.94 : 0.78);
 
     utter.onstart = () => {
       iniciou = true;
@@ -179,7 +192,6 @@ window.SamuraVoz = (() => {
         window.speechSynthesis.resume();
         window.speechSynthesis.speak(utter);
 
-        // Fallback se a WebView ignorar speechSynthesis silenciosamente
         timerStart = setTimeout(() => {
           if (!iniciou) {
             tocarSinalSuave();

@@ -1,5 +1,6 @@
 window.SamuraIdentity = (() => {
   const SESSION_KEY = "af_sessao_v2";
+  const SUPORTE_EMAIL = "atendbot@gmail.com";
 
   function normalizarUsuario(nome) {
     return String(nome || "")
@@ -9,6 +10,25 @@ window.SamuraIdentity = (() => {
       .replace(/[^a-z0-9._-]/g, "_")
       .replace(/_+/g, "_")
       .replace(/^_|_$/g, "");
+  }
+
+  function mapearCodigoErro(status) {
+    if (status === 401 || status === 403) return "AF-401";
+    if (status === 400 || status === 404) return "AF-404";
+    if (status === 409) return "AF-409";
+    if (!status || status === 0) return "AF-000";
+    return "AF-500";
+  }
+
+  function respostaErro(status) {
+    const codigo = mapearCodigoErro(status);
+    const mailto = `mailto:${SUPORTE_EMAIL}?subject=${encodeURIComponent(`Suporte AtendFluxo - ${codigo}`)}`;
+    return {
+      ok: false,
+      codigo,
+      suporteUrl: mailto,
+      msg: `Não foi possível concluir agora (Cód. ${codigo}). Se persistir, contate o suporte.`
+    };
   }
 
   function validarCredenciais(nomeRaw, pinRaw, confirmarPinRaw = null) {
@@ -30,29 +50,23 @@ window.SamuraIdentity = (() => {
 
   function gravarSessao(id, nome, ip = "indisponivel") {
     const sessao = { id, nome, ip, desde: Date.now() };
+    localStorage.removeItem(SESSION_KEY);
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(sessao));
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sessao));
     return sessao;
   }
 
-  // Exige confirmação imediata na API do Supabase antes de liberar o cadastro
   async function cadastrar(nomeRaw, pinRaw, confirmarPinRaw) {
     const v = validarCredenciais(nomeRaw, pinRaw, confirmarPinRaw);
     if (!v.ok) return v;
 
     if (!window.SamuraDB || !window.SamuraDB.temNuvem()) {
-      return { ok: false, msg: "Banco na nuvem não configurado. Operação bloqueada." };
+      return respostaErro(500);
     }
 
     const check = await window.SamuraDB.buscarContaNuvem(v.id);
-    if (!check.ok) {
-      return {
-        ok: false,
-        msg: `Falha ao consultar banco (${check.status || "rede"}): ${check.erro || "erro na consulta"}`
-      };
-    }
+    if (!check.ok) return respostaErro(check.status);
     if (check.row) {
-      return { ok: false, msg: "Esse usuário já existe no banco. Use a aba Entrar." };
+      return { ok: false, msg: "Esse usuário já possui cadastro. Use a aba Entrar." };
     }
 
     const ctxIp = await window.SamuraDB.obterContextoIp();
@@ -68,35 +82,24 @@ window.SamuraIdentity = (() => {
       contextoIp: ctxIp
     });
 
-    if (!criado.ok) {
-      return {
-        ok: false,
-        msg: `Falha ao salvar no banco (${criado.status || "rede"}): ${criado.erro || "gravação recusada"}`
-      };
-    }
+    if (!criado.ok) return respostaErro(criado.status);
 
     gravarSessao(v.id, v.nome, ctxIp.ip);
     return { ok: true, id: v.id, nome: v.nome, ip: ctxIp.ip, modo: "cadastro" };
   }
 
-  // Valida usuário e PIN direto contra o registro confirmado no Supabase
   async function entrar(nomeRaw, pinRaw) {
     const v = validarCredenciais(nomeRaw, pinRaw, null);
     if (!v.ok) return v;
 
     if (!window.SamuraDB || !window.SamuraDB.temNuvem()) {
-      return { ok: false, msg: "Banco na nuvem não configurado. Acesso bloqueado." };
+      return respostaErro(500);
     }
 
     const remota = await window.SamuraDB.buscarContaNuvem(v.id);
-    if (!remota.ok) {
-      return {
-        ok: false,
-        msg: `Erro ao validar no banco (${remota.status || "rede"}): ${remota.erro || "falha na rede"}`
-      };
-    }
+    if (!remota.ok) return respostaErro(remota.status);
     if (!remota.row) {
-      return { ok: false, msg: "Usuário não encontrado no banco. Cadastre-se na aba Cadastrar." };
+      return { ok: false, msg: "Usuário não encontrado. Cadastre-se na aba Cadastrar." };
     }
 
     const conta = {
@@ -127,7 +130,7 @@ window.SamuraIdentity = (() => {
 
   function sessaoAtual() {
     try {
-      const raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+      const raw = sessionStorage.getItem(SESSION_KEY);
       const s = raw ? JSON.parse(raw) : null;
       return (s && s.id) ? s : null;
     } catch {
