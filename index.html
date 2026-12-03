@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AtendFluxo</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body data-tema="brisa">
+  <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+
+  <!-- ACESSO E CADASTRO -->
+  <section id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="brand-row">
+        <img src="assets/favicon.svg" alt="AtendFluxo" class="brand-logo">
+        <div>
+          <h1>AtendFluxo</h1>
+          <p class="subtitle">Seu fluxo de caixa e estoque</p>
+        </div>
+      </div>
+
+      <div class="auth-tabs" role="tablist">
+        <button type="button" id="tab-auth-login" class="auth-tab active" data-mode="login">Entrar</button>
+        <button type="button" id="tab-auth-signup" class="auth-tab" data-mode="signup">Cadastrar</button>
+      </div>
+
+      <form id="auth-form" class="auth-form" data-mode="login">
+        <label for="auth-user">Usuário</label>
+        <input id="auth-user" type="text" placeholder="Ex: minha_loja" autocomplete="username" required>
+
+        <label for="auth-pin">PIN (4 a 12 dígitos)</label>
+        <input id="auth-pin" type="password" inputmode="numeric" pattern="[0-9]{4,12}" minlength="4" maxlength="12" placeholder="••••" autocomplete="current-password" required>
+
+        <div id="signup-confirm-wrap" class="signup-confirm-wrap hidden">
+          <label for="auth-pin-confirm">Confirmar PIN</label>
+          <input id="auth-pin-confirm" type="password" inputmode="numeric" pattern="[0-9]{4,12}" minlength="4" maxlength="12" placeholder="••••" autocomplete="new-password">
+        </div>
+
+        <button type="submit" id="btn-auth-submit" class="btn-primary">Entrar</button>
+        <p id="auth-msg" class="auth-msg" aria-live="polite"></p>
+      </form>
+
+      <p id="auth-helper" class="auth-hint">Acesse sua conta com usuário e PIN validado. Ainda não tem conta? Toque em Cadastrar.</p>
+      <p class="creator-sign">Grove Samuray</p>
+    </div>
+  </section>
+
+  <!-- APP PRINCIPAL -->
+  <main id="app-shell" class="app-shell hidden">
+    <header class="topbar">
+      <div class="brand-row">
+        <img src="assets/favicon.svg" alt="AtendFluxo" class="brand-logo-sm">
+        <span class="brand-name">AtendFluxo</span>
+      </div>
+      <div class="topbar-right">
+        <span id="status-caixa" class="pill pill-closed">Fechado</span>
+        <button id="btn-menu" class="btn-icon" aria-label="Abrir menu">☰</button>
+      </div>
+    </header>
+
+    <!-- TELA DE RECEPÇÃO VIVA (ROSTO INTERATIVO + VOZ + FLUXO INÍCIO → MEIO → FIM) -->
+    <section id="view-recepcao" class="view-panel recepcao-panel">
+      <div class="recepcao-hero">
+        <div class="avatar-stage">
+          <button type="button" id="bot-avatar" class="bot-avatar" aria-label="Tocar no SamuraBot">
+            <canvas id="avatar-canvas" class="avatar-canvas"></canvas>
+          </button>
+          <button type="button" id="btn-voz-toggle" class="btn-voz-float" aria-label="Silenciar voz">🔊</button>
+        </div>
+
+        <span class="bot-tag">SamuraBot</span>
+        <h2 id="recepcao-boasvindas">Olá, seja bem-vindo!</h2>
+      </div>
+
+      <!-- BALÃO ÚNICO COM FLUXO LINEAR: INÍCIO → MEIO → FIM -->
+      <div class="guide-bubble">
+        <div class="guide-top">
+          <strong id="guide-title">Início</strong>
+          <div id="guide-dots" class="guide-dots"></div>
+        </div>
+        <p id="guide-text" class="guide-text"></p>
+        <div class="guide-actions">
+          <button type="button" id="btn-guide-prev" class="btn-mini">Voltar</button>
+          <button type="button" id="btn-guide-next" class="btn-mini active-mini">Continuar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ÁREA OPERACIONAL COMPLETA (QUANDO O CAIXA ESTÁ ABERTO) -->
+    <div id="workspace-ativo" class="workspace-ativo hidden">
+      <!-- ABA 1: CONVERSA -->
+      <section id="view-operar" class="view-panel view-chat">
+        <div id="chat-feed" class="chat-feed"></div>
+        <form id="chat-form" class="chat-input-bar">
+          <input id="chat-input" type="text" placeholder="Escreva uma venda, passagem ou pergunta..." autocomplete="off">
+          <button type="submit" class="btn-send" aria-label="Enviar">➤</button>
+        </form>
+      </section>
+
+      <!-- ABA 2: PASSAGEM -->
+      <section id="view-passagem" class="view-panel view-scroll hidden">
+        <div class="section-card">
+          <div class="section-head">
+            <h2>1. Dinheiro de Passagem</h2>
+            <button type="button" id="btn-psg-cancelar" class="btn-mini danger">Zerar</button>
+          </div>
+          <form id="psg-entrada-form" class="psg-input-row">
+            <input id="psg-valor-input" type="number" min="1" step="0.01" placeholder="Valor recebido (R$)" required>
+            <button type="submit" class="btn-primary btn-inline">Entrar</button>
+          </form>
+          <div class="preset-row">
+            <button type="button" class="preset-btn psg-quick" data-add="50">+ 50</button>
+            <button type="button" class="preset-btn psg-quick" data-add="100">+ 100</button>
+            <button type="button" class="preset-btn psg-quick" data-add="200">+ 200</button>
+            <button type="button" class="preset-btn psg-quick" data-add="500">+ 500</button>
+          </div>
+          <div class="psg-tri-grid">
+            <div class="tri-box"><span>Recebido</span><strong id="psg-box-recebido">R$ 0,00</strong></div>
+            <div class="tri-box"><span>Comprado</span><strong id="psg-box-gasto">R$ 0,00</strong></div>
+            <div class="tri-box highlight"><span>Resta</span><strong id="psg-box-restante">R$ 0,00</strong></div>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head">
+            <h2>2. Comprar Estoque</h2>
+            <span class="badge-count">1 toque</span>
+          </div>
+          <div id="psg-catalog-grid" class="psg-catalog-grid"></div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head">
+            <h2>3. Entrega ao Dono</h2>
+          </div>
+          <div id="psg-lote-list" class="list-box"></div>
+          <button type="button" id="btn-psg-fechar" class="btn-finish">Entregar e Fechar Passagem</button>
+        </div>
+      </section>
+
+      <!-- ABA 3: ESTOQUE -->
+      <section id="view-estoque" class="view-panel view-scroll hidden">
+        <div class="section-card">
+          <div class="section-head">
+            <h2>Novo Produto</h2>
+            <button type="button" id="btn-st-limpar" class="btn-mini">Limpar</button>
+          </div>
+
+          <form id="stock-form" class="stock-form">
+            <div class="field-row-main">
+              <div class="field-col">
+                <label for="st-nome">Produto</label>
+                <input id="st-nome" type="text" placeholder="Ex: Água, Pitu, Império..." required>
+              </div>
+              <div class="field-col">
+                <label for="st-preco">Preço (R$)</label>
+                <input id="st-preco" type="number" min="0" step="0.01" placeholder="0,00" required>
+              </div>
+            </div>
+
+            <div class="preset-row">
+              <button type="button" class="preset-btn st-preset active" data-fator="1" data-emb="un" data-un="un">1 un</button>
+              <button type="button" class="preset-btn st-preset" data-fator="6" data-emb="fardo" data-un="un">Fardo 6</button>
+              <button type="button" class="preset-btn st-preset" data-fator="12" data-emb="caixa" data-un="un">Cx 12</button>
+              <button type="button" class="preset-btn st-preset" data-fator="15" data-emb="caixa" data-un="un">Cx 15</button>
+              <button type="button" class="preset-btn st-preset" data-fator="24" data-emb="caixa" data-un="un">Cx 24</button>
+            </div>
+
+            <div class="field-row">
+              <div class="field-col">
+                <label for="st-qtd">Quantidade atual</label>
+                <input id="st-qtd" type="number" min="0" step="1" value="0">
+              </div>
+              <div class="field-action">
+                <button type="submit" class="btn-primary">Salvar</button>
+              </div>
+            </div>
+
+            <button type="button" id="btn-st-mais" class="btn-link">+ Mais opções</button>
+
+            <div id="st-extra-fields" class="extra-fields hidden">
+              <div class="field-row">
+                <div class="field-col">
+                  <label for="st-unidade">Unidade</label>
+                  <input id="st-unidade" type="text" value="un">
+                </div>
+                <div class="field-col">
+                  <label for="st-embalagem">Embalagem</label>
+                  <input id="st-embalagem" type="text" value="un">
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field-col">
+                  <label for="st-fator">Unidades por embalagem</label>
+                  <input id="st-fator" type="number" min="1" step="1" value="1">
+                </div>
+                <div class="field-col">
+                  <label for="st-tipo-qtd">Contar entrada em</label>
+                  <select id="st-tipo-qtd">
+                    <option value="unidade">Unidades</option>
+                    <option value="embalagem">Embalagem / Caixa</option>
+                  </select>
+                </div>
+              </div>
+              <div class="field-full">
+                <label for="st-minimo">Avisar quando restar menos de</label>
+                <input id="st-minimo" type="number" min="0" step="1" value="5">
+              </div>
+            </div>
+            <p id="st-msg" class="st-msg"></p>
+          </form>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head">
+            <h2>Seus Produtos</h2>
+            <div class="head-actions">
+              <span id="st-count" class="badge-count">0 itens</span>
+              <button type="button" id="btn-zerar-estoque" class="btn-mini danger">Zerar qtds</button>
+            </div>
+          </div>
+          <div id="stock-list" class="list-box"></div>
+        </div>
+      </section>
+
+      <!-- ABA 4: CAIXA -->
+      <section id="view-caixa" class="view-panel view-scroll hidden">
+        <div class="cards-grid">
+          <div class="metric-card highlight">
+            <span class="metric-label">Saldo</span>
+            <strong id="val-saldo" class="metric-value">R$ 0,00</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Valor em estoque</span>
+            <strong id="val-estoque" class="metric-value pos">R$ 0,00</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Vendas e ganhos</span>
+            <strong id="val-entradas" class="metric-value pos">R$ 0,00</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Saídas</span>
+            <strong id="val-saidas" class="metric-value neg">R$ 0,00</strong>
+          </div>
+        </div>
+
+        <div class="cards-grid">
+          <div class="metric-card">
+            <span class="metric-label">Passagem aberta</span>
+            <strong id="val-psg-disp" class="metric-value">R$ 0,00</strong>
+          </div>
+          <div class="metric-card">
+            <span class="metric-label">Giro entregue</span>
+            <strong id="val-psg-fechadas" class="metric-value">0</strong>
+          </div>
+        </div>
+
+        <div class="section-card">
+          <div class="meta-header">
+            <span>Meta do dia</span>
+            <span id="meta-text">R$ 0,00 / Sem meta</span>
+          </div>
+          <div class="progress-track">
+            <div id="meta-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="methods-grid">
+          <div class="method-pill"><span>Pix</span><strong id="m-pix">R$ 0,00</strong></div>
+          <div class="method-pill"><span>Dinheiro</span><strong id="m-dinheiro">R$ 0,00</strong></div>
+          <div class="method-pill"><span>Cartão</span><strong id="m-cartao">R$ 0,00</strong></div>
+          <div class="method-pill"><span>Fiado</span><strong id="m-fiado">R$ 0,00</strong></div>
+        </div>
+
+        <div class="section-card">
+          <div class="section-head">
+            <h2>Movimentações do dia</h2>
+            <button type="button" id="btn-fechar-caixa-tab" class="btn-mini danger">Fechar caixa</button>
+          </div>
+          <div id="movs-list" class="list-box"></div>
+        </div>
+      </section>
+
+      <!-- NAVEGAÇÃO INFERIOR -->
+      <nav id="bottom-nav" class="bottom-nav">
+        <button class="nav-btn active" data-view="operar"><span class="nav-ico">💬</span><span>Conversa</span></button>
+        <button class="nav-btn" data-view="passagem"><span class="nav-ico">🔄</span><span>Passagem</span></button>
+        <button class="nav-btn" data-view="estoque"><span class="nav-ico">📦</span><span>Estoque</span></button>
+        <button class="nav-btn" data-view="caixa"><span class="nav-ico">📊</span><span>Caixa</span></button>
+      </nav>
+    </div>
+  </main>
+
+  <!-- EXPANSÃO LATERAL -->
+  <div id="side-drawer" class="drawer-backdrop hidden">
+    <aside class="side-panel">
+      <div class="side-header">
+        <div>
+          <strong id="menu-user">Conta</strong>
+          <small id="menu-status-txt">Caixa fechado</small>
+        </div>
+        <button type="button" id="btn-menu-close" class="btn-mini">✕</button>
+      </div>
+
+      <div class="side-body">
+        <div class="menu-group">
+          <span class="menu-label">Tema e Voz</span>
+          <button type="button" id="btn-tema-unico" class="btn-theme-single">
+            <span id="tema-atual-label">☀️ Brisa</span>
+            <span class="theme-hint">Trocar ↻</span>
+          </button>
+          <button type="button" id="btn-voz-menu" class="btn-theme-single">
+            <span id="voz-menu-label">🔊 Voz ligada</span>
+            <span class="theme-hint">Alternar</span>
+          </button>
+        </div>
+
+        <div class="menu-group">
+          <span class="menu-label">Caixa do dia</span>
+          <div id="menu-box-abrir" class="caixa-action-box">
+            <input id="menu-fundo-inicial" type="number" min="0" step="0.01" placeholder="Fundo de troco (opcional)">
+            <button type="button" id="btn-abrir-caixa" class="btn-primary">Abrir caixa</button>
+          </div>
+          <div id="menu-box-fechar" class="caixa-action-box hidden">
+            <button type="button" id="btn-fechar-caixa" class="btn-finish-red">Fechar caixa e gerar balanço</button>
+          </div>
+        </div>
+
+        <div class="menu-group history-group">
+          <div class="section-head" style="margin-bottom:4px;">
+            <span class="menu-label">Histórico de caixas</span>
+            <span id="caixas-history-count" class="badge-count">0</span>
+          </div>
+          <div id="caixas-history-list" class="history-list"></div>
+        </div>
+      </div>
+
+      <div class="side-footer">
+        <button type="button" id="btn-logout" class="btn-mini danger">Sair da conta</button>
+        <span class="creator-sign">Grove Samuray · AtendFluxo</span>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MODAL DE BALANÇO DIÁRIO -->
+  <div id="balanco-modal" class="modal-backdrop hidden">
+    <div class="modal-card balanco-card">
+      <div class="section-head">
+        <h2 id="balanco-title">Balanço Diário</h2>
+        <button type="button" id="btn-balanco-close" class="btn-mini">Fechar</button>
+      </div>
+      <div id="balanco-body" class="balanco-body"></div>
+    </div>
+  </div>
+
+  <script src="js/core/db_cloud.js"></script>
+  <script src="js/auth/identity.js"></script>
+  <script src="js/core/vault.js"></script>
+  <script src="js/modules/caixa.js"></script>
+  <script src="js/modules/estoque.js"></script>
+  <script src="js/core/tools.js"></script>
+  <script src="js/core/llm_bridge.js"></script>
+  <script src="js/core/engine.js"></script>
+  <script src="js/ui/camaleao.js"></script>
+  <script src="js/ui/avatar_engine.js"></script>
+  <script src="js/ui/voz.js"></script>
+  <script src="js/ui/interface.js"></script>
+</body>
+</html>
